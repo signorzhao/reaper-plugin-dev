@@ -1,4 +1,5 @@
 #include "reaper_plugin.h"
+#include "pluginpilot.h"
 
 // Define pointers for REAPER API functions
 int (*CountTracks)(ReaProject* proj);
@@ -199,6 +200,7 @@ void Enz_ToggleSelectedTrackFXFloat(bool force_open)
 // Hook function that REAPER calls for our action
 static bool hook_command(int commandId, int flag)
 {
+    (void)flag;
     if (commandId == enz_toggleMutedTracksCmdId)
     {
         ToggleMutedTracksVisibility();
@@ -210,7 +212,17 @@ static bool hook_command(int commandId, int flag)
         Enz_ToggleSelectedTrackFXFloat(false);
         return true;
     }
+    if (commandId == PluginPilot_GetCommandId() && PluginPilot_GetCommandId() != 0)
+    {
+        PluginPilot_Toggle();
+        return true;
+    }
     return false;
+}
+
+static int toggle_action_callback(int command_id)
+{
+    return PluginPilot_ToggleState(command_id);
 }
 
 extern "C"
@@ -270,14 +282,20 @@ REAPER_PLUGIN_DLL_EXPORT int REAPER_PLUGIN_ENTRYPOINT(REAPER_PLUGIN_HINSTANCE hI
         accelerator2.desc = "enz_Toggle float for selected track FX";
         plugin_register("gaccel", &accelerator2);
 
+        // PluginPilot dockable panel (Extensions menu + Action List)
+        if (!PluginPilot_Init(rec, hInstance))
+            return 0;
+
         // Register the command hook
         plugin_register("hookcommand", (void*)hook_command);
+        plugin_register("toggleaction", (void*)toggle_action_callback);
 
         return 1;
     }
     else
     {
+        PluginPilot_Shutdown();
         return 0;
     }
 }
-} // extern "C" 
+} // extern "C"
